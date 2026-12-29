@@ -1,14 +1,13 @@
 // ==UserScript==
-// @name         GitHub Assets Downloader
+// @name         Flycast Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      2.2
-// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
-// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
-// @description  Download all GitHub assets from a release page and verify the download count (Windows sanitized)
+// @version      1.9
+// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/flycast-builds-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/flycast-builds-downloader.user.js
+// @description  Adds folder name copy box and download-all buttons beneath each Flycast build
 // @author       PaJson
-// @match        https://github.com/*/releases/*
-// @match        https://github.com/*/releases/tag/*
-// @icon         https://www.google.com/s2/favicons?sz=64&domain=github.com
+// @match        https://flyinghead.github.io/flycast-builds/*
+// @icon         https://flyinghead.github.io/flycast-builds/favicon-32x32.png
 // @grant        none
 // ==/UserScript==
 
@@ -18,7 +17,7 @@
     // --- CONFIGURATION ---
     const CONFIG = {
         DOWNLOAD_DELAY_MS: 1250,
-        FOLDER_FORMAT: "{date}, {name}, {tag}, {commit}"
+        FOLDER_FORMAT: "{date}, {branch}, {commit}"
     };
 
     // --- HELPERS ---
@@ -133,62 +132,65 @@
         return panel;
     }
 
-    // --- METADATA EXTRACTION ---
-    function extractMetadata() {
-        const timeElem = document.querySelector('relative-time');
-        const nameElem = document.querySelector('h1.tmp-mr-3.d-inline');
-        const tagElem = document.querySelector("a[href*='/tree/'] .ml-1");
-        const commitElem = document.querySelector("code.f5.ml-1");
-
-        const rawDate = timeElem?.getAttribute('datetime') || '';
-        let formattedDate = 'unknown-date';
-
-        if (rawDate) {
-            const dateObj = new Date(rawDate);
-            const pad = n => String(n).padStart(2, '0');
-            formattedDate = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
-        }
-
-        return {
-            date: formattedDate,
-            name: nameElem?.textContent.trim() || 'unknown-name',
-            tag: tagElem?.textContent.trim() || 'unknown-tag',
-            commit: commitElem?.textContent.trim() || 'unknown-commit'
-        };
-    }
-
     // --- CORE LOGIC ---
     function processPageContent() {
-        const existing = document.querySelector('#github-userscript-panel');
-        if (existing) {
-            existing.refresh(); // GitHub can load the asset list after the panel is drawn
-            return;
-        }
+        const buildsContainer = document.getElementById('builds');
+        if (!buildsContainer) return;
 
-        const assetContainers = document.querySelectorAll('.release-main-section, .Box--condensed');
-        if (assetContainers.length === 0) return;
-        const container = assetContainers[0];
+        const tables = buildsContainer.querySelectorAll('table');
+        tables.forEach((table) => {
+            if (table.dataset.processed) return;
 
-        const vars = extractMetadata();
-        const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
-        const getLinks = () => Array.from(document.querySelectorAll('.Box--condensed a[href]'));
-        const getExpected = () => {
-            const counter = document.querySelector('summary[role="button"] span.Counter');
-            return counter ? parseInt(counter.textContent.trim(), 10) : getLinks().length;
-        };
+            const rows = table.querySelectorAll('tr');
+            let currentBranch = 'unknown';
 
-        const panel = createControlPanel(folderName, getLinks, getExpected);
-        panel.id = 'github-userscript-panel';
-        panel.style.justifyContent = 'flex-end';
-        panel.style.marginTop = '12px';
-        container.insertBefore(panel, container.firstChild);
+            rows.forEach(row => {
+                const branchHeader = row.querySelector('th.branch');
+                if (branchHeader) {
+                    currentBranch = branchHeader.id || branchHeader.textContent.trim();
+                    return;
+                }
+
+                if (row.querySelector('th') || row.dataset.processed || row.classList.contains('pajson-controls')) return;
+                const cells = row.querySelectorAll('td');
+                if (cells.length < 3) return;
+
+                row.dataset.processed = 'true';
+                row.style.borderBottom = 'none';
+
+                const commitText = cells[0].textContent.trim();
+                const rawDate = cells[1].textContent.trim();
+                if (!commitText || !rawDate) return;
+
+                const vars = { date: rawDate.replace(/:/g, '-'), branch: currentBranch, commit: commitText };
+                const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
+                const links = Array.from(row.querySelectorAll('a[data-action="download"]'));
+
+                const newRow = document.createElement('tr');
+                newRow.classList.add('pajson-controls');
+
+                const newCell = document.createElement('td');
+                newCell.colSpan = cells.length;
+                newCell.style.padding = '4px 8px 8px 8px';
+                newCell.style.borderTop = 'none';
+                newCell.style.backgroundColor = '#fafafa';
+
+                const panel = createControlPanel(folderName, () => links);
+                panel.style.justifyContent = 'flex-end';
+                newCell.appendChild(panel);
+                newRow.appendChild(newCell);
+                row.insertAdjacentElement('afterend', newRow);
+            });
+            table.dataset.processed = 'true';
+        });
     }
 
     // --- INITIALIZATION ---
-    const observer = new MutationObserver(() => {
-        if (window.location.href.includes('/releases')) {
-            processPageContent();
-        }
-    });
+    const observer = new MutationObserver(() => processPageContent());
     observer.observe(document.body, { childList: true, subtree: true });
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', processPageContent);
+    } else {
+        processPageContent();
+    }
 })();

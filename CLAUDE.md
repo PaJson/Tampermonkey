@@ -4,14 +4,14 @@ Userscripts I run in Tampermonkey on Firefox to simplify tasks on certain pages.
 
 ## Layout
 
-Each script is one file at the top level: `<name>.user.js`. Git keeps the old versions, so file names carry no version number.
+Each script is one file in `scripts/`: `scripts/<name>.user.js`. Git keeps the old versions, so file names carry no version number.
 
 ## Releasing: `main` is what my browser installs
 
 Each script's `@updateURL` and `@downloadURL` point at its raw file on `main`, so anything pushed or merged there reaches the browser at the next update check.
 
 - **Bump `@version` with every change to a script.** Without it Tampermonkey ignores the change.
-- **Never rename a script file** (its update URL would break).
+- **Never rename or move a script file** (its update URL would break).
 - **Keep `@name` and `@namespace`** (a change installs a second copy).
 - A new script gets both URL lines and a row in `README.md`.
 

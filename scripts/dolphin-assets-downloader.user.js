@@ -1,13 +1,13 @@
 // ==UserScript==
-// @name         Flycast Builds Downloader
+// @name         Dolphin Emulator Assets Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.8
-// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/flycast-builds-downloader.user.js
-// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/flycast-builds-downloader.user.js
-// @description  Adds folder name copy box and download-all buttons beneath each Flycast build
+// @version      1.7
+// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/dolphin-assets-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/dolphin-assets-downloader.user.js
+// @description  Adds folder name copy box and download-all buttons to each release/dev version on the Dolphin download page
 // @author       PaJson
-// @match        https://flyinghead.github.io/flycast-builds/*
-// @icon         https://flyinghead.github.io/flycast-builds/favicon-32x32.png
+// @match        https://dolphin-emu.org/download/
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=dolphin-emu.org
 // @grant        none
 // ==/UserScript==
 
@@ -17,7 +17,8 @@
     // --- CONFIGURATION ---
     const CONFIG = {
         DOWNLOAD_DELAY_MS: 1250,
-        FOLDER_FORMAT: "{date}, {branch}, {commit}"
+        FOLDER_FORMAT_DEV: "{date}, {version}, master, {commit}",
+        FOLDER_FORMAT_RELEASE: "{date}, {version}, {commit}"
     };
 
     // --- HELPERS ---
@@ -134,54 +135,46 @@
 
     // --- CORE LOGIC ---
     function processPageContent() {
-        const buildsContainer = document.getElementById('builds');
-        if (!buildsContainer) return;
+        const infoRows = document.querySelectorAll('tr.infos');
+        infoRows.forEach(row => {
+            if (row.dataset.processed) return;
 
-        const tables = buildsContainer.querySelectorAll('table');
-        tables.forEach((table) => {
-            if (table.dataset.processed) return;
+            const versionLink = row.querySelector('.version a');
+            const reldateCell = row.querySelector('.reldate');
+            const downloadRow = row.nextElementSibling;
+            if (!versionLink || !reldateCell || !downloadRow || !downloadRow.classList.contains('download')) return;
 
-            const rows = table.querySelectorAll('tr');
-            let currentBranch = 'unknown';
+            row.dataset.processed = 'true';
+            const downloadLinksCell = downloadRow.querySelector('.download-links');
+            if (!downloadLinksCell) return;
 
-            rows.forEach(row => {
-                const branchHeader = row.querySelector('th.branch');
-                if (branchHeader) {
-                    currentBranch = branchHeader.id || branchHeader.textContent.trim();
-                    return;
-                }
+            const pathSegments = new URL(versionLink.href).pathname.split('/').filter(Boolean);
+            const type = pathSegments[1];
+            const tagOrCommit = pathSegments[2] || 'unknown';
+            const versionText = versionLink.textContent.trim();
 
-                if (row.querySelector('th') || row.dataset.processed || row.classList.contains('pajson-controls')) return;
-                const cells = row.querySelectorAll('td');
-                if (cells.length < 3) return;
+            const rawDate = reldateCell.getAttribute('title') || reldateCell.textContent.trim();
+            let formattedDateTime = 'unknown-datetime';
+            const dateObj = new Date(rawDate);
+            if (!isNaN(dateObj)) {
+                const pad = n => String(n).padStart(2, '0');
+                formattedDateTime = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
+            }
 
-                row.dataset.processed = 'true';
-                row.style.borderBottom = 'none';
+            const vars = { date: formattedDateTime, version: versionText, commit: tagOrCommit };
+            const folderName = type === 'dev'
+                ? buildFolderName(CONFIG.FOLDER_FORMAT_DEV, vars)
+                : buildFolderName(CONFIG.FOLDER_FORMAT_RELEASE, vars);
 
-                const commitText = cells[0].textContent.trim();
-                const rawDate = cells[1].textContent.trim();
-                if (!commitText || !rawDate) return;
+            //const links = Array.from(downloadLinksCell.querySelectorAll('a.btn[href]')).filter(a => {
+            //    const h = a.href.toLowerCase();
+            //    return h.endsWith('.7z') || h.endsWith('.zip') || h.endsWith('.dmg') || h.endsWith('.apk') || h.endsWith('.flatpak');
+            //});
+            const links = Array.from(downloadLinksCell.querySelectorAll('a.btn[href^="https://dl.dolphin-emu.org/"]'));
 
-                const vars = { date: rawDate.replace(/:/g, '-'), branch: currentBranch, commit: commitText };
-                const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
-                const links = Array.from(row.querySelectorAll('a[data-action="download"]'));
-
-                const newRow = document.createElement('tr');
-                newRow.classList.add('pajson-controls');
-
-                const newCell = document.createElement('td');
-                newCell.colSpan = cells.length;
-                newCell.style.padding = '4px 8px 8px 8px';
-                newCell.style.borderTop = 'none';
-                newCell.style.backgroundColor = '#fafafa';
-
-                const panel = createControlPanel(folderName, () => links);
-                panel.style.justifyContent = 'flex-end';
-                newCell.appendChild(panel);
-                newRow.appendChild(newCell);
-                row.insertAdjacentElement('afterend', newRow);
-            });
-            table.dataset.processed = 'true';
+            const panel = createControlPanel(folderName, () => links);
+            panel.style.marginTop = '8px';
+            downloadLinksCell.appendChild(panel);
         });
     }
 
