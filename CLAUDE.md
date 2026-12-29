@@ -28,7 +28,7 @@ Each script's `@updateURL` and `@downloadURL` point at its raw file on `main`, s
 ## Workflow
 
 - Claude works on a branch, never on `main`.
-- Claude pushes or opens a pull request only when I approve.
+- Claude commits, pushes, opens pull requests and merges them without asking for approval. A merge into `main` is a release to my browser.
 - Never write secrets or local paths into committed files.
 
 ## How to work with me
