@@ -1,0 +1,5 @@
+# LF in the repo and in the working tree
+* text=auto eol=lf
+
+*.png binary
+*.ico binary

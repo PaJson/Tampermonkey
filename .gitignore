@@ -1,0 +1,12 @@
+# Local editor and Claude settings
+.claude/
+.vscode/*
+!.vscode/settings.json
+
+# OS (desktop.ini holds a local path)
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store
+
+# Personal notes, kept out of the public repo
+CLAUDE.local.md
