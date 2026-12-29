@@ -1,13 +1,14 @@
 // ==UserScript==
-// @name         Dolphin Emulator Assets Downloader
+// @name         GitHub Assets Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.6
-// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/dolphin-assets-downloader.user.js
-// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/dolphin-assets-downloader.user.js
-// @description  Adds folder name copy box and download-all buttons to each release/dev version on the Dolphin download page
+// @version      2.3
+// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/github-assets-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/github-assets-downloader.user.js
+// @description  Download all GitHub assets from a release page and verify the download count (Windows sanitized)
 // @author       PaJson
-// @match        https://dolphin-emu.org/download/
-// @icon         https://www.google.com/s2/favicons?sz=64&domain=dolphin-emu.org
+// @match        https://github.com/*/releases/*
+// @match        https://github.com/*/releases/tag/*
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=github.com
 // @grant        none
 // ==/UserScript==
 
@@ -17,8 +18,7 @@
     // --- CONFIGURATION ---
     const CONFIG = {
         DOWNLOAD_DELAY_MS: 1250,
-        FOLDER_FORMAT_DEV: "{date}, {version}, master, {commit}",
-        FOLDER_FORMAT_RELEASE: "{date}, {version}, {commit}"
+        FOLDER_FORMAT: "{date}, {name}, {tag}, {commit}"
     };
 
     // --- HELPERS ---
@@ -133,57 +133,62 @@
         return panel;
     }
 
+    // --- METADATA EXTRACTION ---
+    function extractMetadata() {
+        const timeElem = document.querySelector('relative-time');
+        const nameElem = document.querySelector('h1.tmp-mr-3.d-inline');
+        const tagElem = document.querySelector("a[href*='/tree/'] .ml-1");
+        const commitElem = document.querySelector("code.f5.ml-1");
+
+        const rawDate = timeElem?.getAttribute('datetime') || '';
+        let formattedDate = 'unknown-date';
+
+        if (rawDate) {
+            const dateObj = new Date(rawDate);
+            const pad = n => String(n).padStart(2, '0');
+            formattedDate = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
+        }
+
+        return {
+            date: formattedDate,
+            name: nameElem?.textContent.trim() || 'unknown-name',
+            tag: tagElem?.textContent.trim() || 'unknown-tag',
+            commit: commitElem?.textContent.trim() || 'unknown-commit'
+        };
+    }
+
     // --- CORE LOGIC ---
     function processPageContent() {
-        const infoRows = document.querySelectorAll('tr.infos');
-        infoRows.forEach(row => {
-            if (row.dataset.processed) return;
+        const existing = document.querySelector('#github-userscript-panel');
+        if (existing) {
+            existing.refresh(); // GitHub can load the asset list after the panel is drawn
+            return;
+        }
 
-            const versionLink = row.querySelector('.version a');
-            const reldateCell = row.querySelector('.reldate');
-            const downloadRow = row.nextElementSibling;
-            if (!versionLink || !reldateCell || !downloadRow || !downloadRow.classList.contains('download')) return;
+        const assetContainers = document.querySelectorAll('.release-main-section, .Box--condensed');
+        if (assetContainers.length === 0) return;
+        const container = assetContainers[0];
 
-            row.dataset.processed = 'true';
-            const downloadLinksCell = downloadRow.querySelector('.download-links');
-            if (!downloadLinksCell) return;
+        const vars = extractMetadata();
+        const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
+        const getLinks = () => Array.from(document.querySelectorAll('.Box--condensed a[href]'));
+        const getExpected = () => {
+            const counter = document.querySelector('summary[role="button"] span.Counter');
+            return counter ? parseInt(counter.textContent.trim(), 10) : getLinks().length;
+        };
 
-            const pathSegments = new URL(versionLink.href).pathname.split('/').filter(Boolean);
-            const type = pathSegments[1];
-            const tagOrCommit = pathSegments[2] || 'unknown';
-            const versionText = versionLink.textContent.trim();
-
-            const rawDate = reldateCell.getAttribute('title') || reldateCell.textContent.trim();
-            let formattedDateTime = 'unknown-datetime';
-            const dateObj = new Date(rawDate);
-            if (!isNaN(dateObj)) {
-                const pad = n => String(n).padStart(2, '0');
-                formattedDateTime = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
-            }
-
-            const vars = { date: formattedDateTime, version: versionText, commit: tagOrCommit };
-            const folderName = type === 'dev'
-                ? buildFolderName(CONFIG.FOLDER_FORMAT_DEV, vars)
-                : buildFolderName(CONFIG.FOLDER_FORMAT_RELEASE, vars);
-
-            //const links = Array.from(downloadLinksCell.querySelectorAll('a.btn[href]')).filter(a => {
-            //    const h = a.href.toLowerCase();
-            //    return h.endsWith('.7z') || h.endsWith('.zip') || h.endsWith('.dmg') || h.endsWith('.apk') || h.endsWith('.flatpak');
-            //});
-            const links = Array.from(downloadLinksCell.querySelectorAll('a.btn[href^="https://dl.dolphin-emu.org/"]'));
-
-            const panel = createControlPanel(folderName, () => links);
-            panel.style.marginTop = '8px';
-            downloadLinksCell.appendChild(panel);
-        });
+        const panel = createControlPanel(folderName, getLinks, getExpected);
+        panel.id = 'github-userscript-panel';
+        panel.style.justifyContent = 'flex-end';
+        panel.style.marginTop = '12px';
+        container.insertBefore(panel, container.firstChild);
     }
 
     // --- INITIALIZATION ---
-    const observer = new MutationObserver(() => processPageContent());
+    const observer = new MutationObserver(() => {
+        if (window.location.href.includes('/releases')) {
+            processPageContent();
+        }
+    });
     observer.observe(document.body, { childList: true, subtree: true });
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', processPageContent);
-    } else {
-        processPageContent();
-    }
 })();

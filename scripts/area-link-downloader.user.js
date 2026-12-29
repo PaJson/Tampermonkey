@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Area Link Downloader
 // @namespace    http://tampermonkey.net
-// @version      1.4
-// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
-// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
+// @version      1.5
+// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/area-link-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/area-link-downloader.user.js
 // @description  Precision extraction using pixel-mapping to capture deep-nested download links
 // @match        *://*/*
 // @grant        none

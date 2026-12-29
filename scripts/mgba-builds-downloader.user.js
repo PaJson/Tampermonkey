@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         mGBA Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.6
-// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
-// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
+// @version      1.7
+// @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/mgba-builds-downloader.user.js
+// @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/mgba-builds-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons on the same row as each revision title, right-aligned
 // @author       PaJson
 // @match        https://mgba.io/builds/*
