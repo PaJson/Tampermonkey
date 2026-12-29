@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mGBA Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.4
+// @version      1.5
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons on the same row as each revision title, right-aligned
@@ -16,7 +16,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000,
+        DOWNLOAD_DELAY_MS: 1250,
         FOLDER_FORMAT: "{date}, {commit}"
     };
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Area Link Downloader
 // @namespace    http://tampermonkey.net
-// @version      1.2
+// @version      1.3
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
 // @description  Precision extraction using pixel-mapping to capture deep-nested download links
@@ -14,7 +14,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000
+        DOWNLOAD_DELAY_MS: 1250
     };
 
     // --- SHARED ACTIONS ---

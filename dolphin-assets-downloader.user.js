@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Dolphin Emulator Assets Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.4
+// @version      1.5
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/dolphin-assets-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/dolphin-assets-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons to each release/dev version on the Dolphin download page
@@ -16,7 +16,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000,
+        DOWNLOAD_DELAY_MS: 1250,
         FOLDER_FORMAT_DEV: "{date}, {version}, master, {commit}",
         FOLDER_FORMAT_RELEASE: "{date}, {version}, {commit}"
     };

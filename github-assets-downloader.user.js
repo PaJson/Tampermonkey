@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Assets Downloader
 // @namespace    http://tampermonkey.net/
-// @version      2.0
+// @version      2.1
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
 // @description  Download all GitHub assets from a release page and verify the download count (Windows sanitized)
@@ -17,7 +17,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000,
+        DOWNLOAD_DELAY_MS: 1250,
         FOLDER_FORMAT: "{date}, {name}, {tag}, {commit}"
     };
 

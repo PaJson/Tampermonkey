@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Flycast Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.6
+// @version      1.7
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/flycast-builds-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/flycast-builds-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons beneath each Flycast build
@@ -16,7 +16,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000,
+        DOWNLOAD_DELAY_MS: 1250,
         FOLDER_FORMAT: "{date}, {branch}, {commit}"
     };
 

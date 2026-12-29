@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Forgejo / Gitea Release Helper (Folder + Download All)
 // @namespace    http://tampermonkey.net/
-// @version      2.2
+// @version      2.3
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/forgejo-release-helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/forgejo-release-helper.user.js
 // @description  Generates folder name, displays it next to the downloads toggle, and downloads all release + source assets on single tag pages.
@@ -16,7 +16,7 @@
 
     // --- CONFIGURATION ---
     const CONFIG = {
-        DOWNLOAD_DELAY_MS: 1000,
+        DOWNLOAD_DELAY_MS: 1250,
         FOLDER_FORMAT: "{date}, {name}, {tag}, {commit}"
     };
 
