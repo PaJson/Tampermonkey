@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mGBA Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.7
+// @version      1.8
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/mgba-builds-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/scripts/mgba-builds-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons on the same row as each revision title, right-aligned
@@ -21,7 +21,8 @@
     };
 
     // Match on the file name, not the host: mGBA has moved its downloads before.
-    const BUILD_LINKS = 'a[href*="/build/mGBA-build-"]';
+    // Covers both mGBA-build-<date>- and medusa-build-<date>- files.
+    const BUILD_LINKS = 'a[href*="/build/"][href*="-build-"]';
 
     // --- HELPERS ---
     function buildFolderName(template, vars) {
@@ -151,7 +152,7 @@
             const firstLink = li.querySelector(BUILD_LINKS);
             let formattedDate = 'unknown-date';
             if (firstLink) {
-                const match = firstLink.href.match(/mGBA-build-(\d{4}-\d{2}-\d{2})-/);
+                const match = firstLink.href.match(/-build-(\d{4}-\d{2}-\d{2})-/);
                 if (match && match[1]) formattedDate = match[1];
             }
 
