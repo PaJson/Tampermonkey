@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         mGBA Builds Downloader
 // @namespace    http://tampermonkey.net/
-// @version      1.3
+// @version      1.4
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/mgba-builds-downloader.user.js
 // @description  Adds folder name copy box and download-all buttons on the same row as each revision title, right-aligned
@@ -19,6 +19,9 @@
         DOWNLOAD_DELAY_MS: 1000,
         FOLDER_FORMAT: "{date}, {commit}"
     };
+
+    // Match on the file name, not the host: mGBA has moved its downloads before.
+    const BUILD_LINKS = 'a[href*="/build/mGBA-build-"]';
 
     // --- HELPERS ---
     function buildFolderName(template, vars) {
@@ -130,7 +133,7 @@
             const commitLink = downloadNameSpan.querySelector('a');
             const revisionText = commitLink ? commitLink.textContent.trim() : downloadNameSpan.textContent.replace('Revision', '').trim();
 
-            const firstLink = li.querySelector('a[href*="s3.amazonaws.com/mgba/build/"]');
+            const firstLink = li.querySelector(BUILD_LINKS);
             let formattedDate = 'unknown-date';
             if (firstLink) {
                 const match = firstLink.href.match(/mGBA-build-(\d{4}-\d{2}-\d{2})-/);
@@ -139,7 +142,7 @@
 
             const vars = { date: formattedDate, commit: revisionText };
             const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
-            const links = Array.from(li.querySelectorAll('a[href*="s3.amazonaws.com/mgba/build/"]'));
+            const links = Array.from(li.querySelectorAll(BUILD_LINKS));
 
             downloadNameSpan.style.display = 'flex';
             downloadNameSpan.style.justifyContent = 'space-between';
