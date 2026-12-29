@@ -19,6 +19,8 @@ Each script's `@updateURL` and `@downloadURL` point at its raw file on `main`, s
 
 - Plain JavaScript, no build step, one self-contained file per script.
 - Keep `@match` and `@grant` as narrow as the script needs.
+- **Shared panel:** the `SHARED PANEL` block (folder box, Copy, Download All) is identical in every script that has it; change them all together. Placement is set where the panel is created.
+- **Colours:** blue `#0072B2`, gray `#6e7781`, orange `#E69F00`; a symbol or text always says the state too.
 - **Line endings:** LF everywhere.
 - **Verification:** there are no automated tests. Say what was only read and not run in the browser.
 - **Commit messages:** Markdown: short imperative subject, body with bullet lists and `code` names.

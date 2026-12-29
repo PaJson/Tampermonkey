@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GitHub Assets Downloader
 // @namespace    http://tampermonkey.net/
-// @version      2.1
+// @version      2.2
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/github-assets-downloader.user.js
 // @description  Download all GitHub assets from a release page and verify the download count (Windows sanitized)
@@ -31,7 +31,9 @@
         return folder.split(',').map(s => s.trim()).filter(s => s.length > 0).join(', ');
     }
 
-    // --- SHARED ACTIONS ---
+    // --- SHARED PANEL (identical in every script with a panel; change them all together) ---
+    const COLORS = { blue: '#0072B2', gray: '#6e7781', orange: '#E69F00' };
+
     async function downloadSequentially(links, updateCallback) {
         let downloaded = 0;
         for (const link of links) {
@@ -42,112 +44,93 @@
             a.click();
             document.body.removeChild(a);
             downloaded++;
-            if (updateCallback) updateCallback(downloaded, links.length);
+            if (updateCallback) updateCallback(downloaded);
             await new Promise(resolve => setTimeout(resolve, CONFIG.DOWNLOAD_DELAY_MS));
         }
         return downloaded;
     }
 
-    // --- UI BUILDER ---
-    function createControlPanel(folderName, links) {
-        const wrapper = document.createElement('div');
-        wrapper.id = 'github-userscript-panel';
-        wrapper.style.display = 'flex';
-        wrapper.style.flexDirection = 'column';
-        wrapper.style.alignItems = 'flex-end';
-        wrapper.style.gap = '6px';
-        wrapper.style.marginTop = '12px';
+    function styleControl(el, background, color, border) {
+        Object.assign(el.style, {
+            margin: '0', padding: '4px 10px', height: '28px', boxSizing: 'border-box',
+            fontSize: '12px', lineHeight: '18px', fontWeight: 'normal',
+            border: `1px solid ${border}`, borderRadius: '6px',
+            backgroundColor: background, color: color
+        });
+    }
 
-        const topRow = document.createElement('div');
-        topRow.style.display = 'flex';
-        topRow.style.alignItems = 'center';
-        topRow.style.justifyContent = 'flex-end';
-        topRow.style.gap = '6px';
+    // getExpected is for pages that state their own asset count; otherwise the links are counted.
+    function createControlPanel(folderName, getLinks, getExpected = () => getLinks().length) {
+        const panel = document.createElement('div');
+        Object.assign(panel.style, { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' });
+        panel.addEventListener('click', e => e.stopPropagation());
+        panel.addEventListener('mousedown', e => e.stopPropagation());
 
         const input = document.createElement('input');
         input.type = 'text';
         input.value = folderName;
         input.readOnly = true;
-        input.style.padding = '4px 6px';
-        input.style.fontSize = '13px';
-        input.style.border = '1px solid #ccc';
-        input.style.borderRadius = '6px';
-        input.style.backgroundColor = '#f6f8fa';
-        input.style.color = '#1f2328';
-        input.style.boxSizing = 'content-box';
+        styleControl(input, '#ffffff', '#1f2328', '#d0d7de');
         input.style.fontFamily = 'monospace';
-        input.style.minWidth = '100px';
+        input.style.width = `calc(${folderName.length}ch + 24px)`;
+        input.style.maxWidth = '100%';
         input.addEventListener('click', () => input.select());
 
-        // Auto-sizing mirror logic for GitHub
-        const mirrorSpan = document.createElement('span');
-        mirrorSpan.style.visibility = 'hidden';
-        mirrorSpan.style.whiteSpace = 'pre';
-        mirrorSpan.style.fontSize = input.style.fontSize;
-        mirrorSpan.style.fontFamily = input.style.fontFamily;
-        mirrorSpan.style.position = 'absolute';
-        mirrorSpan.style.top = '-9999px';
-        document.body.appendChild(mirrorSpan);
-        mirrorSpan.textContent = folderName;
-        input.style.width = `${mirrorSpan.offsetWidth + 20}px`;
+        const makeButton = () => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            styleControl(button, '#f6f8fa', '#1f2328', '#d0d7de');
+            button.style.cursor = 'pointer';
+            button.style.whiteSpace = 'nowrap';
+            return button;
+        };
 
-        const copyBtn = document.createElement('button');
-        copyBtn.textContent = 'Copy';
-        copyBtn.style.padding = '4px 8px';
-        copyBtn.style.fontSize = '12px';
-        copyBtn.style.border = '1px solid #ccc';
-        copyBtn.style.borderRadius = '6px';
-        copyBtn.style.backgroundColor = '#eaeef2';
-        copyBtn.style.color = '#1f2328';
-        copyBtn.style.cursor = 'pointer';
-
-        copyBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(input.value).then(() => {
-                const originalText = copyBtn.textContent;
-                copyBtn.textContent = '✅ Copied!';
-                setTimeout(() => { copyBtn.textContent = originalText; }, 1500);
-            });
+        const copyBtn = makeButton();
+        copyBtn.textContent = '📋 Copy';
+        copyBtn.addEventListener('click', e => {
+            e.preventDefault();
+            if (typeof GM_setClipboard !== 'undefined') GM_setClipboard(input.value);
+            else navigator.clipboard.writeText(input.value);
+            copyBtn.textContent = '✓ Copied';
+            setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1500);
         });
 
-        const dlBtn = document.createElement('button');
-        dlBtn.textContent = `Download All`;
-        dlBtn.style.padding = '5px 10px';
-        dlBtn.style.backgroundColor = 'blue';
-        dlBtn.style.color = 'white';
-        dlBtn.style.border = 'none';
-        dlBtn.style.borderRadius = '6px';
-        dlBtn.style.cursor = 'pointer';
+        const dlBtn = makeButton();
+        // Write only on change: the page observers would otherwise see their own update forever.
+        const show = (label, background, color = '#ffffff') => {
+            if (dlBtn.textContent !== label) dlBtn.textContent = label;
+            styleControl(dlBtn, background, color, background);
+        };
 
-        dlBtn.addEventListener('click', async () => {
-            if (links.length === 0) return;
+        let started = false;
+        let busy = false;
+        panel.refresh = () => {
+            if (started) return;
+            const count = getExpected();
+            const label = `⬇ Download All (${count})`;
+            if (dlBtn.textContent !== label) show(label, COLORS.blue);
+        };
 
-            const totalAssetsElement = document.querySelector('summary[role="button"] span.Counter');
-            const availableAssets = totalAssetsElement ? parseInt(totalAssetsElement.textContent.trim()) : links.length;
-
-            dlBtn.style.backgroundColor = 'yellow';
-            dlBtn.style.color = 'black';
-
-            const total = await downloadSequentially(links, (current, max) => {
-                dlBtn.textContent = `Downloading ${current} of ${availableAssets}...`;
-            });
-
-            if (total === availableAssets) {
-                dlBtn.style.color = 'white';
-                dlBtn.style.backgroundColor = 'green';
-                dlBtn.textContent = `Downloaded ${total} of ${availableAssets} assets!`;
-            } else {
-                dlBtn.style.color = 'white';
-                dlBtn.style.backgroundColor = 'red';
-                dlBtn.textContent = `Downloaded ${total} of ${availableAssets} assets!?`;
+        dlBtn.addEventListener('click', async e => {
+            e.preventDefault();
+            if (busy) return;
+            const links = getLinks();
+            if (links.length === 0) {
+                alert('No downloadable files found.');
+                return;
             }
+            const expected = getExpected();
+            started = busy = true;
+            show(`⏳ 0/${expected}`, COLORS.gray);
+            const done = await downloadSequentially(links, current => show(`⏳ ${current}/${expected}`, COLORS.gray));
+            busy = false;
+            if (done === expected) show(`✓ Done ${done}/${expected}`, COLORS.blue);
+            else show(`⚠ ${done}/${expected}`, COLORS.orange, '#000000');
         });
 
-        topRow.appendChild(input);
-        topRow.appendChild(copyBtn);
-        wrapper.appendChild(topRow);
-        wrapper.appendChild(dlBtn);
-
-        return wrapper;
+        panel.append(input, copyBtn, dlBtn);
+        panel.refresh();
+        return panel;
     }
 
     // --- METADATA EXTRACTION ---
@@ -163,7 +146,7 @@
         if (rawDate) {
             const dateObj = new Date(rawDate);
             const pad = n => String(n).padStart(2, '0');
-            formattedDate = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getUTCHours())}-${pad(dateObj.getUTCMinutes())}`;
+            formattedDate = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
         }
 
         return {
@@ -176,7 +159,11 @@
 
     // --- CORE LOGIC ---
     function processPageContent() {
-        if (document.querySelector('#github-userscript-panel')) return;
+        const existing = document.querySelector('#github-userscript-panel');
+        if (existing) {
+            existing.refresh(); // GitHub can load the asset list after the panel is drawn
+            return;
+        }
 
         const assetContainers = document.querySelectorAll('.release-main-section, .Box--condensed');
         if (assetContainers.length === 0) return;
@@ -184,9 +171,16 @@
 
         const vars = extractMetadata();
         const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
-        const links = Array.from(document.querySelectorAll('.Box--condensed a[href]'));
+        const getLinks = () => Array.from(document.querySelectorAll('.Box--condensed a[href]'));
+        const getExpected = () => {
+            const counter = document.querySelector('summary[role="button"] span.Counter');
+            return counter ? parseInt(counter.textContent.trim(), 10) : getLinks().length;
+        };
 
-        const panel = createControlPanel(folderName, links);
+        const panel = createControlPanel(folderName, getLinks, getExpected);
+        panel.id = 'github-userscript-panel';
+        panel.style.justifyContent = 'flex-end';
+        panel.style.marginTop = '12px';
         container.insertBefore(panel, container.firstChild);
     }
 

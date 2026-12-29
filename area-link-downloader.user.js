@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Area Link Downloader
 // @namespace    http://tampermonkey.net
-// @version      1.3
+// @version      1.4
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/area-link-downloader.user.js
 // @description  Precision extraction using pixel-mapping to capture deep-nested download links
@@ -42,8 +42,8 @@
 
         const selectionBox = document.createElement('div');
         selectionBox.style.position = 'fixed';
-        selectionBox.style.border = '2px dashed #dc3545';
-        selectionBox.style.backgroundColor = 'rgba(220, 53, 69, 0.1)';
+        selectionBox.style.border = '2px dashed #0072B2';
+        selectionBox.style.backgroundColor = 'rgba(0, 114, 178, 0.1)';
         selectionBox.style.zIndex = '999999';
         selectionBox.style.pointerEvents = 'none';
         selectionBox.style.display = 'none';

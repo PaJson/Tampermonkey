@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Forgejo / Gitea Release Helper (Folder + Download All)
 // @namespace    http://tampermonkey.net/
-// @version      2.3
+// @version      2.4
 // @updateURL    https://raw.githubusercontent.com/PaJson/Tampermonkey/main/forgejo-release-helper.user.js
 // @downloadURL  https://raw.githubusercontent.com/PaJson/Tampermonkey/main/forgejo-release-helper.user.js
 // @description  Generates folder name, displays it next to the downloads toggle, and downloads all release + source assets on single tag pages.
@@ -35,7 +35,9 @@
         return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}_${pad(dateObj.getHours())}-${pad(dateObj.getMinutes())}`;
     }
 
-    // --- SHARED ACTIONS ---
+    // --- SHARED PANEL (identical in every script with a panel; change them all together) ---
+    const COLORS = { blue: '#0072B2', gray: '#6e7781', orange: '#E69F00' };
+
     async function downloadSequentially(links, updateCallback) {
         let downloaded = 0;
         for (const link of links) {
@@ -46,77 +48,93 @@
             a.click();
             document.body.removeChild(a);
             downloaded++;
-            if (updateCallback) updateCallback(downloaded, links.length);
+            if (updateCallback) updateCallback(downloaded);
             await new Promise(resolve => setTimeout(resolve, CONFIG.DOWNLOAD_DELAY_MS));
         }
         return downloaded;
     }
 
-    // --- UI BUILDER ---
-    function createControlPanel(folderName, links) {
-        const container = document.createElement('div');
-        container.className = 'userscript-control-panel';
-        container.style.display = 'inline-flex';
-        container.style.alignItems = 'center';
-        container.style.gap = '8px';
-        container.style.marginLeft = 'auto';
+    function styleControl(el, background, color, border) {
+        Object.assign(el.style, {
+            margin: '0', padding: '4px 10px', height: '28px', boxSizing: 'border-box',
+            fontSize: '12px', lineHeight: '18px', fontWeight: 'normal',
+            border: `1px solid ${border}`, borderRadius: '6px',
+            backgroundColor: background, color: color
+        });
+    }
 
-        container.addEventListener('click', (e) => e.stopPropagation());
-        container.addEventListener('mousedown', (e) => e.stopPropagation());
+    // getExpected is for pages that state their own asset count; otherwise the links are counted.
+    function createControlPanel(folderName, getLinks, getExpected = () => getLinks().length) {
+        const panel = document.createElement('div');
+        Object.assign(panel.style, { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' });
+        panel.addEventListener('click', e => e.stopPropagation());
+        panel.addEventListener('mousedown', e => e.stopPropagation());
 
         const input = document.createElement('input');
         input.type = 'text';
         input.value = folderName;
         input.readOnly = true;
-        input.style.width = '340px';
-        input.style.padding = '4px 8px';
-        input.style.fontSize = '12px';
-        input.style.border = '1px solid var(--color-secondary, #ccc)';
-        input.style.borderRadius = '4px';
-        input.style.backgroundColor = 'var(--color-input-background, #fff)';
-        input.style.color = 'var(--color-input-text, #333)';
+        styleControl(input, '#ffffff', '#1f2328', '#d0d7de');
+        input.style.fontFamily = 'monospace';
+        input.style.width = `calc(${folderName.length}ch + 24px)`;
+        input.style.maxWidth = '100%';
         input.addEventListener('click', () => input.select());
 
-        const copyBtn = document.createElement('button');
-        copyBtn.className = 'ui compact small basic button';
-        copyBtn.style.margin = '0';
-        copyBtn.style.padding = '5px 10px';
-        copyBtn.innerHTML = '📋 Copy';
-        copyBtn.onclick = (e) => {
-            e.preventDefault();
-            if (typeof GM_setClipboard !== 'undefined') {
-                GM_setClipboard(input.value);
-            } else {
-                navigator.clipboard.writeText(input.value);
-            }
-            copyBtn.innerHTML = '✅ Copied!';
-            setTimeout(() => copyBtn.innerHTML = '📋 Copy', 2000);
+        const makeButton = () => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            styleControl(button, '#f6f8fa', '#1f2328', '#d0d7de');
+            button.style.cursor = 'pointer';
+            button.style.whiteSpace = 'nowrap';
+            return button;
         };
 
-        container.appendChild(input);
-        container.appendChild(copyBtn);
+        const copyBtn = makeButton();
+        copyBtn.textContent = '📋 Copy';
+        copyBtn.addEventListener('click', e => {
+            e.preventDefault();
+            if (typeof GM_setClipboard !== 'undefined') GM_setClipboard(input.value);
+            else navigator.clipboard.writeText(input.value);
+            copyBtn.textContent = '✓ Copied';
+            setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 1500);
+        });
 
-        if (links.length > 0) {
-            const dlBtn = document.createElement('button');
-            dlBtn.className = 'ui compact small basic button';
-            dlBtn.style.margin = '0';
-            dlBtn.style.padding = '5px 10px';
-            dlBtn.style.color = 'var(--color-primary, #3498db)';
-            dlBtn.style.borderColor = 'var(--color-primary, #3498db)';
-            dlBtn.innerHTML = `⬇️ Download All (${links.length})`;
+        const dlBtn = makeButton();
+        // Write only on change: the page observers would otherwise see their own update forever.
+        const show = (label, background, color = '#ffffff') => {
+            if (dlBtn.textContent !== label) dlBtn.textContent = label;
+            styleControl(dlBtn, background, color, background);
+        };
 
-            dlBtn.addEventListener('click', async (e) => {
-                e.preventDefault();
-                const total = await downloadSequentially(links, (current, max) => {
-                    dlBtn.innerHTML = `⏳ ${current}/${max}...`;
-                });
-                dlBtn.innerHTML = `✅ Done!`;
-                setTimeout(() => dlBtn.innerHTML = `⬇️ Download All (${total})`, 3000);
-            });
-            container.appendChild(dlBtn);
-        }
+        let started = false;
+        let busy = false;
+        panel.refresh = () => {
+            if (started) return;
+            const count = getExpected();
+            const label = `⬇ Download All (${count})`;
+            if (dlBtn.textContent !== label) show(label, COLORS.blue);
+        };
 
-        return container;
+        dlBtn.addEventListener('click', async e => {
+            e.preventDefault();
+            if (busy) return;
+            const links = getLinks();
+            if (links.length === 0) {
+                alert('No downloadable files found.');
+                return;
+            }
+            const expected = getExpected();
+            started = busy = true;
+            show(`⏳ 0/${expected}`, COLORS.gray);
+            const done = await downloadSequentially(links, current => show(`⏳ ${current}/${expected}`, COLORS.gray));
+            busy = false;
+            if (done === expected) show(`✓ Done ${done}/${expected}`, COLORS.blue);
+            else show(`⚠ ${done}/${expected}`, COLORS.orange, '#000000');
+        });
+
+        panel.append(input, copyBtn, dlBtn);
+        panel.refresh();
+        return panel;
     }
 
     // --- METADATA EXTRACTION ---
@@ -168,7 +186,9 @@
         const vars = extractMetadata();
         const folderName = buildFolderName(CONFIG.FOLDER_FORMAT, vars);
 
-        const panel = createControlPanel(folderName, links);
+        const panel = createControlPanel(folderName, () => links);
+        panel.className = 'userscript-control-panel';
+        panel.style.marginLeft = 'auto';
         summaryEl.appendChild(panel);
     }
 
